@@ -25,6 +25,39 @@
       font-family: Arial, sans-serif;
     }
 
+    html.presentation-mode,
+    html.presentation-mode body {
+      overflow: hidden;
+    }
+
+    html.presentation-mode body {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      min-height: 0;
+    }
+
+    @media (orientation: portrait) {
+      html.presentation-mode body {
+        inset: auto;
+        top: 50%;
+        left: 50%;
+        width: 100dvh;
+        height: 100dvw;
+        transform: translate(-50%, -50%) rotate(90deg);
+      }
+
+      html.presentation-mode #pic {
+        max-width: 100vh;
+        max-height: 100vw;
+      }
+
+      html.presentation-mode #manageButton {
+        display: none;
+      }
+    }
+
     #game {
       position: fixed;
       inset: 0;
@@ -424,23 +457,64 @@
       }, 1000);
     }
 
+    const fullscreenButton = document.getElementById("fullscreenButton");
+
+    function updatePresentationButton() {
+      const active = document.documentElement.classList.contains("presentation-mode");
+      fullscreenButton.textContent = active ? "\u00D7" : "\u26F6";
+      fullscreenButton.setAttribute("aria-label", active ? "Volledig scherm verlaten" : "Volledig scherm");
+      fullscreenButton.title = active ? "Volledig scherm verlaten" : "Volledig scherm";
+    }
+
     async function enterPresentationMode() {
-      try {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-          await document.documentElement.requestFullscreen({ navigationUi: "hide" });
+      document.documentElement.classList.add("presentation-mode");
+      updatePresentationButton();
+
+      if (document.fullscreenElement) return;
+      if (document.documentElement.requestFullscreen) {
+        try {
+          await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+        } catch {
+          // CSS presentation mode is the fallback where native fullscreen is unavailable.
         }
-        if (screen.orientation?.lock) {
-          await screen.orientation.lock("landscape").catch(() => {});
+      }
+      if (screen.orientation?.lock) {
+        try {
+          await screen.orientation.lock("landscape");
+        } catch {
+          // CSS rotates the presentation when orientation locking is unavailable.
         }
-      } catch (error) {
-        // Browsers such as iOS Safari can support neither fullscreen nor orientation lock.
       }
     }
+
+    async function exitPresentationMode() {
+      document.documentElement.classList.remove("presentation-mode");
+      updatePresentationButton();
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.classList.remove("presentation-mode");
+        updatePresentationButton();
+      }
+    });
+
     document.getElementById("game").addEventListener("click", () => {
-      enterPresentationMode();
+      if (!document.documentElement.classList.contains("presentation-mode")) {
+        enterPresentationMode();
+      }
       startCount(3);
     });
-    document.getElementById("fullscreenButton").addEventListener("click", enterPresentationMode);
+    fullscreenButton.addEventListener("click", () => {
+      if (document.documentElement.classList.contains("presentation-mode")) {
+        exitPresentationMode();
+      } else {
+        enterPresentationMode();
+      }
+    });
     document.getElementById("manageButton").addEventListener("click", () => {
       stopCountdown();
       count.textContent = "";
