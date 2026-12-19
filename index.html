@@ -186,7 +186,7 @@
 </head>
 <body>
   <main id="game" aria-label="Diavoorstelling">
-    <img id="pic" src="/Dia1.PNG" alt="Dia">
+    <img id="pic" src="dias/Dia1.PNG" alt="Dia">
     <div id="count" aria-live="polite"></div>
   </main>
 
@@ -215,6 +215,21 @@
     let uploadedSlides = [];
     let slideSettings = {};
     let countdownId = null;
+    const cloudflareOrigin = "https://niemandweet.woutersnijders0812.workers.dev";
+    const apiOrigin = location.hostname.endsWith(".workers.dev") || location.hostname === "127.0.0.1"
+      ? ""
+      : cloudflareOrigin;
+
+    function apiUrl(path) {
+      return apiOrigin + path;
+    }
+
+    function staticSlideUrl(name) {
+      if (location.hostname.endsWith(".workers.dev") || location.hostname === "127.0.0.1") {
+        return "/" + name;
+      }
+      return "dias/" + name;
+    }
 
     const pic = document.getElementById("pic");
     const count = document.getElementById("count");
@@ -226,7 +241,7 @@
     function getVisibleStaticSlides() {
       return staticSlides
         .filter(name => !slideSettings["static:" + name]?.hidden)
-        .map(name => ({ id: "static:" + name, name, src: "/" + name }));
+        .map(name => ({ id: "static:" + name, name, src: staticSlideUrl(name) }));
     }
 
     function getAllSlides() {
@@ -234,7 +249,7 @@
     }
 
     async function loadUploadedSlides() {
-      const response = await fetch("/api/slides");
+      const response = await fetch(apiUrl("/api/slides"));
       if (!response.ok) throw new Error("Cloudflare kan de dia's niet laden.");
       const data = await response.json();
       uploadedSlides = data.uploadedSlides || [];
@@ -259,7 +274,7 @@
         .map(name => ({
           id: "static:" + name,
           name,
-          src: "/" + name,
+          src: staticSlideUrl(name),
           hidden: Boolean(slideSettings["static:" + name]?.hidden)
         }))
         .concat(uploadedSlides.map(slide => ({ ...slide, hidden: false })));
@@ -300,7 +315,7 @@
       if (slide.id.startsWith("static:")) {
         const hidden = !slideSettings[slide.id]?.hidden;
         const name = slide.id.slice("static:".length);
-        const response = await fetch("/api/slides/static/" + encodeURIComponent(name), {
+        const response = await fetch(apiUrl("/api/slides/static/" + encodeURIComponent(name)), {
           method: "PUT",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ hidden })
@@ -309,7 +324,7 @@
         await loadUploadedSlides();
       } else {
         const id = slide.id.slice("uploaded:".length);
-        const response = await fetch("/api/slides/uploaded/" + encodeURIComponent(id), {
+        const response = await fetch(apiUrl("/api/slides/uploaded/" + encodeURIComponent(id)), {
           method: "DELETE"
         });
         if (!response.ok) throw new Error("De dia kon niet worden verwijderd.");
@@ -330,7 +345,7 @@
       for (const file of images) {
         const form = new FormData();
         form.append("file", file);
-        const response = await fetch("/api/slides/upload", {
+        const response = await fetch(apiUrl("/api/slides/upload"), {
           method: "POST",
           body: form
         });
@@ -412,7 +427,7 @@
 
     async function initialize() {
       try {
-        await fetch("/api/slides/ensure", { method: "POST" });
+        await fetch(apiUrl("/api/slides/ensure"), { method: "POST" });
         await loadUploadedSlides();
       } catch (error) {
         status.textContent = "Cloudflare kan niet worden geladen: " + error.message;
