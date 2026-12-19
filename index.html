@@ -69,6 +69,22 @@
       box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
     }
 
+    #fullscreenButton {
+      position: fixed;
+      z-index: 20;
+      left: 18px;
+      bottom: 18px;
+      width: 48px;
+      height: 48px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(7, 29, 36, 0.88);
+      color: white;
+      font-size: 22px;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+    }
+
     #panel {
       position: fixed;
       z-index: 30;
@@ -191,6 +207,7 @@
   </main>
 
   <button id="manageButton" type="button" aria-label="Dia's beheren" title="Dia's beheren">&#9881;</button>
+  <button id="fullscreenButton" type="button" aria-label="Volledig scherm" title="Volledig scherm">&#x26F6;</button>
 
   <section id="panel" aria-label="Dia's beheren">
     <header class="panelHeader">
@@ -407,7 +424,23 @@
       }, 1000);
     }
 
-    document.getElementById("game").addEventListener("click", () => startCount(3));
+    async function enterPresentationMode() {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen({ navigationUi: "hide" });
+        }
+        if (screen.orientation?.lock) {
+          await screen.orientation.lock("landscape").catch(() => {});
+        }
+      } catch (error) {
+        // Browsers such as iOS Safari can support neither fullscreen nor orientation lock.
+      }
+    }
+    document.getElementById("game").addEventListener("click", () => {
+      enterPresentationMode();
+      startCount(3);
+    });
+    document.getElementById("fullscreenButton").addEventListener("click", enterPresentationMode);
     document.getElementById("manageButton").addEventListener("click", () => {
       stopCountdown();
       count.textContent = "";
