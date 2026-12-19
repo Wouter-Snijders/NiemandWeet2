@@ -1,0 +1,28 @@
+{
+  "name": "niemandweet2",
+  "version": "1.0.0",
+  "description": "",
+  "main": "src/index.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "vite build",
+    "deploy": "cf deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Wouter-Snijders/NiemandWeet2.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/Wouter-Snijders/NiemandWeet2/issues"
+  },
+  "homepage": "https://github.com/Wouter-Snijders/NiemandWeet2#readme",
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "cf": "^1.2.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

@@ -186,7 +186,7 @@
 </head>
 <body>
   <main id="game" aria-label="Diavoorstelling">
-    <img id="pic" src="dias/Dia1.PNG" alt="Dia">
+    <img id="pic" src="/Dia1.PNG" alt="Dia">
     <div id="count" aria-live="polite"></div>
   </main>
 
@@ -205,20 +205,16 @@
     <div id="status" aria-live="polite"></div>
   </section>
 
-  <script>
+  <script type="module">
     const staticSlides = [
       "Dia1.PNG", "Dia2.PNG", "Dia3.PNG", "Dia4.PNG", "Dia5.PNG",
       "Dia6.PNG", "Dia7.PNG", "Dia8.PNG", "Dia9.PNG", "Dia10.PNG",
       "Dia11.PNG", "Dia12.PNG"
     ];
 
-    const dbName = "niemand-weet-dias";
-    const storeName = "uploadedSlides";
-    const hiddenKey = "niemand-weet-hidden-slides";
-
     let uploadedSlides = [];
+    let slideSettings = {};
     let countdownId = null;
-    let db = null;
 
     const pic = document.getElementById("pic");
     const count = document.getElementById("count");
@@ -227,34 +223,10 @@
     const status = document.getElementById("status");
     const fileInput = document.getElementById("fileInput");
 
-    function openDatabase() {
-      return new Promise((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
-        request.onupgradeneeded = () => {
-          request.result.createObjectStore(storeName, { keyPath: "id" });
-        };
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    }
-
-    function getHiddenSlides() {
-      try {
-        return JSON.parse(localStorage.getItem(hiddenKey)) || [];
-      } catch {
-        return [];
-      }
-    }
-
-    function saveHiddenSlides(hidden) {
-      localStorage.setItem(hiddenKey, JSON.stringify(hidden));
-    }
-
     function getVisibleStaticSlides() {
-      const hidden = getHiddenSlides();
       return staticSlides
-        .filter(name => !hidden.includes("static:" + name))
-        .map(name => ({ id: "static:" + name, name, src: "dias/" + name }));
+        .filter(name => !slideSettings["static:" + name]?.hidden)
+        .map(name => ({ id: "static:" + name, name, src: "/" + name }));
     }
 
     function getAllSlides() {
@@ -262,27 +234,35 @@
     }
 
     async function loadUploadedSlides() {
-      if (!db) return;
-      uploadedSlides = await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, "readonly");
-        const request = tx.objectStore(storeName).getAll();
-        request.onsuccess = () => resolve(request.result || []);
-        request.onerror = () => reject(request.error);
-      });
+      const response = await fetch("/api/slides");
+      if (!response.ok) throw new Error("Cloudflare kan de dia's niet laden.");
+      const data = await response.json();
+      uploadedSlides = data.uploadedSlides || [];
+      slideSettings = {};
+      for (const slide of data.staticSlides || []) {
+        slideSettings[slide.id] = { ...slide, hidden: false };
+      }
+      for (const name of staticSlides) {
+        const visible = (data.staticSlides || []).some(slide => slide.name === name);
+        if (!visible) slideSettings["static:" + name] = { hidden: true };
+      }
     }
 
     function slideUrl(slide) {
       if (slide.src) return slide.src;
-      if (!slide.url) slide.url = URL.createObjectURL(slide.blob);
       return slide.url;
     }
 
     function renderGallery() {
       gallery.replaceChildren();
-      const hidden = getHiddenSlides();
       const items = staticSlides
-        .map(name => ({ id: "static:" + name, name, src: "dias/" + name, hidden: hidden.includes("static:" + name) }))
-        .concat(uploadedSlides.map(slide => ({ ...slide, hidden: false, src: slideUrl(slide) })));
+        .map(name => ({
+          id: "static:" + name,
+          name,
+          src: "/" + name,
+          hidden: Boolean(slideSettings["static:" + name]?.hidden)
+        }))
+        .concat(uploadedSlides.map(slide => ({ ...slide, hidden: false })));
 
       if (!items.length) {
         status.textContent = "Er zijn nog geen dia's.";
@@ -318,21 +298,21 @@
 
     async function deleteSlide(slide) {
       if (slide.id.startsWith("static:")) {
-        const hidden = getHiddenSlides();
-        if (hidden.includes(slide.id)) {
-          saveHiddenSlides(hidden.filter(id => id !== slide.id));
-        } else {
-          hidden.push(slide.id);
-          saveHiddenSlides(hidden);
-        }
-      } else {
-        if (slide.url) URL.revokeObjectURL(slide.url);
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(storeName, "readwrite");
-          tx.objectStore(storeName).delete(slide.id);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
+        const hidden = !slideSettings[slide.id]?.hidden;
+        const name = slide.id.slice("static:".length);
+        const response = await fetch("/api/slides/static/" + encodeURIComponent(name), {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ hidden })
         });
+        if (!response.ok) throw new Error("De dia-instelling kon niet worden opgeslagen.");
+        await loadUploadedSlides();
+      } else {
+        const id = slide.id.slice("uploaded:".length);
+        const response = await fetch("/api/slides/uploaded/" + encodeURIComponent(id), {
+          method: "DELETE"
+        });
+        if (!response.ok) throw new Error("De dia kon niet worden verwijderd.");
         await loadUploadedSlides();
       }
 
@@ -348,17 +328,16 @@
       }
 
       for (const file of images) {
-        const slide = {
-          id: "uploaded:" + (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
-          name: file.name,
-          blob: file
-        };
-        await new Promise((resolve, reject) => {
-          const tx = db.transaction(storeName, "readwrite");
-          tx.objectStore(storeName).put(slide);
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
+        const form = new FormData();
+        form.append("file", file);
+        const response = await fetch("/api/slides/upload", {
+          method: "POST",
+          body: form
         });
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || "Upload naar Cloudflare mislukt.");
+        }
       }
 
       await loadUploadedSlides();
@@ -433,10 +412,10 @@
 
     async function initialize() {
       try {
-        db = await openDatabase();
+        await fetch("/api/slides/ensure", { method: "POST" });
         await loadUploadedSlides();
       } catch (error) {
-        status.textContent = "Dia's opslaan lukt niet in deze browser.";
+        status.textContent = "Cloudflare kan niet worden geladen: " + error.message;
       }
 
       const visible = getVisibleStaticSlides();
