@@ -1,135 +1,452 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html lang="nl">
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0e3847">
+  <title>Niemand Weet</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #0e3847;
+      --panel: rgba(7, 29, 36, 0.96);
+      --accent: #f4cf4b;
+      --text: #ffffff;
+    }
 
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="viewport" content="height=device-height, width=device-width, initial-scale=1.0">
+    * { box-sizing: border-box; }
 
-<style>
-#count {
-	position: absolute;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	font-size: 50vh;
-	font-style: bold;
-	color: white;
-}
-  
-#pic {
-	max-height:100vh;
-	width:auto;
-	position: fixed;
-	top: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-}
-</style>
+    body {
+      min-height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      background: var(--background);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+    }
 
-<title>Niemand Weet</title>
+    #game {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    #pic {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      user-select: none;
+      transition: opacity 0.15s ease;
+    }
+
+    #count {
+      position: absolute;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      font-size: min(50vh, 50vw);
+      font-weight: 800;
+      line-height: 1;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    }
+
+    #manageButton {
+      position: fixed;
+      z-index: 20;
+      right: 18px;
+      bottom: 18px;
+      width: 48px;
+      height: 48px;
+      border: 0;
+      border-radius: 50%;
+      background: rgba(7, 29, 36, 0.88);
+      color: white;
+      font-size: 25px;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    #panel {
+      position: fixed;
+      z-index: 30;
+      inset: 0;
+      display: none;
+      padding: 24px;
+      background: var(--panel);
+      overflow: auto;
+    }
+
+    #panel.open { display: block; }
+
+    .panelHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      max-width: 1100px;
+      margin: 0 auto 20px;
+    }
+
+    .panelHeader h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button, .uploadButton {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      background: var(--accent);
+      color: #1b2a2e;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .uploadButton { display: inline-block; }
+    #fileInput { display: none; }
+
+    #closeButton {
+      background: transparent;
+      color: white;
+      font-size: 28px;
+      padding: 4px 10px;
+    }
+
+    #gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .slideCard {
+      position: relative;
+      min-width: 0;
+      padding: 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .slideCard img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #0b252d;
+    }
+
+    .slideName {
+      display: block;
+      margin: 8px 34px 2px 2px;
+      overflow: hidden;
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .deleteButton {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      padding: 0;
+      background: #b93232;
+      color: white;
+      line-height: 28px;
+    }
+
+    #status {
+      max-width: 1100px;
+      min-height: 24px;
+      margin: 12px auto 0;
+      color: #cbd9dc;
+    }
+
+    @media (max-width: 600px) {
+      #panel { padding: 16px; }
+      .panelHeader { align-items: flex-start; }
+      .actions { flex-wrap: wrap; justify-content: flex-end; }
+      .panelHeader h1 { font-size: 22px; }
+    }
+  </style>
 </head>
+<body>
+  <main id="game" aria-label="Diavoorstelling">
+    <img id="pic" src="dias/Dia1.PNG" alt="Dia">
+    <div id="count" aria-live="polite"></div>
+  </main>
 
-<body bgcolor="#0e3847">
+  <button id="manageButton" type="button" aria-label="Dia's beheren" title="Dia's beheren">&#9881;</button>
 
-<div id="container">
+  <section id="panel" aria-label="Dia's beheren">
+    <header class="panelHeader">
+      <h1>Dia's beheren</h1>
+      <div class="actions">
+        <label class="uploadButton" for="fileInput">Dia's toevoegen</label>
+        <input id="fileInput" type="file" accept="image/*" multiple>
+        <button id="closeButton" type="button" aria-label="Sluiten">&times;</button>
+      </div>
+    </header>
+    <div id="gallery"></div>
+    <div id="status" aria-live="polite"></div>
+  </section>
 
-	<img id="pic" onclick="startCount(3)" src="dias/Dia1.PNG" style="">
-	<div id="count"></div>
-
-</div>
-
-
-<script type="text/javascript">
-    // Lijst van beschikbare afbeeldingen in de map 'dias'
-    const afbeeldingen = [
-        "Dia1.PNG", "Dia2.PNG", "Dia3.PNG", "Dia4.PNG", "Dia5.PNG", "Dia6.PNG", "Dia7.PNG", "Dia8.PNG", "Dia9.PNG", "Dia10.PNG",
-        "Dia11.PNG", "Dia12.PNG", //"Dia13.PNG", "Dia14.PNG", "Dia15.PNG", "Dia16.PNG", "Dia17.PNG", "Dia18.PNG", "Dia19.PNG", "Dia20.PNG",
-        //"Dia21.PNG", "Dia22.PNG", "Dia23.PNG", "Dia24.PNG", "Dia25.PNG", "Dia26.PNG", "Dia27.PNG", "Dia28.PNG", "Dia29.PNG", "Dia30.PNG",
-        //"Dia31.PNG", "Dia32.PNG", "Dia33.PNG", "Dia34.PNG", "Dia35.PNG", "Dia36.PNG", "Dia37.PNG", "Dia38.PNG", "Dia39.PNG", "Dia40.PNG",
-        //"Dia41.PNG", "Dia42.PNG", "Dia43.PNG", "Dia44.PNG", "Dia45.PNG", "Dia46.PNG", "Dia47.PNG", "Dia48.PNG", "Dia49.PNG", "Dia50.PNG",
-        //"Dia51.PNG", "Dia52.PNG", "Dia53.PNG", "Dia54.PNG", "Dia55.PNG", "Dia56.PNG", "Dia57.PNG", "Dia58.PNG", "Dia59.PNG", "Dia60.PNG",
-        //"Dia61.PNG", "Dia62.PNG", "Dia63.PNG", "Dia64.PNG", "Dia65.PNG", "Dia66.PNG", "Dia67.PNG", "Dia68.PNG", "Dia69.PNG", "Dia70.PNG",
-        //"Dia71.PNG", "Dia72.PNG", "Dia73.PNG", "Dia74.PNG", "Dia75.PNG", "Dia76.PNG", "Dia77.PNG", "Dia78.PNG", "Dia79.PNG", "Dia80.PNG",
-        //"Dia81.PNG", "Dia82.PNG", "Dia83.PNG", "Dia84.PNG", "Dia85.PNG", "Dia86.PNG", "Dia87.PNG", "Dia88.PNG", "Dia89.PNG", "Dia90.PNG",
-        //"Dia91.PNG", "Dia92.PNG", "Dia93.PNG", "Dia94.PNG", "Dia95.PNG", "Dia96.PNG", "Dia97.PNG", "Dia98.PNG", "Dia99.PNG", "Dia100.PNG",
-        //"Dia101.PNG", "Dia102.PNG", "Dia103.PNG", "Dia104.PNG", "Dia105.PNG", "Dia106.PNG", "Dia107.PNG", "Dia108.PNG", "Dia109.PNG", "Dia110.PNG",
-        //"Dia111.PNG", "Dia112.PNG", "Dia113.PNG", "Dia114.PNG", "Dia115.PNG", "Dia116.PNG", "Dia117.PNG", "Dia118.PNG", "Dia119.PNG", "Dia120.PNG",
-        //"Dia121.PNG", "Dia122.PNG", "Dia123.PNG", "Dia124.PNG", "Dia125.PNG", "Dia126.PNG", "Dia127.PNG", "Dia128.PNG", "Dia129.PNG", "Dia130.PNG",
-        //"Dia131.PNG", "Dia132.PNG", "Dia133.PNG", "Dia134.PNG", "Dia135.PNG", "Dia136.PNG", "Dia137.PNG", "Dia138.PNG", "Dia139.PNG", "Dia140.PNG",
-        //"Dia141.PNG", "Dia142.PNG", "Dia143.PNG", "Dia144.PNG", "Dia145.PNG", "Dia146.PNG", "Dia147.PNG", "Dia148.PNG", "Dia149.PNG", "Dia150.PNG",
-        //"Dia151.PNG", "Dia152.PNG", "Dia153.PNG", "Dia154.PNG", "Dia155.PNG", "Dia156.PNG", "Dia157.PNG", "Dia158.PNG", "Dia159.PNG", "Dia160.PNG",
-        //"Dia161.PNG", "Dia162.PNG", "Dia163.PNG", "Dia164.PNG", "Dia165.PNG", "Dia166.PNG", "Dia167.PNG", "Dia168.PNG", "Dia169.PNG", "Dia170.PNG",
-        //"Dia171.PNG", "Dia172.PNG", "Dia173.PNG", "Dia174.PNG", "Dia175.PNG", "Dia176.PNG", "Dia177.PNG", "Dia178.PNG", "Dia179.PNG", "Dia180.PNG",
-        //"Dia181.PNG", "Dia182.PNG", "Dia183.PNG", "Dia184.PNG", "Dia185.PNG", "Dia186.PNG", "Dia187.PNG", "Dia188.PNG", "Dia189.PNG", "Dia190.PNG",
-        //"Dia191.PNG", "Dia192.PNG", "Dia193.PNG", "Dia194.PNG", "Dia195.PNG", "Dia196.PNG", "Dia197.PNG", "Dia198.PNG", "Dia199.PNG", "Dia200.PNG",
-        //"Dia201.PNG", "Dia202.PNG", "Dia203.PNG", "Dia204.PNG", "Dia205.PNG", "Dia206.PNG", "Dia207.PNG", "Dia208.PNG", "Dia209.PNG", "Dia210.PNG",
-        //"Dia211.PNG", "Dia212.PNG", "Dia213.PNG", "Dia214.PNG", "Dia215.PNG", "Dia216.PNG", "Dia217.PNG", "Dia218.PNG", "Dia219.PNG", "Dia220.PNG",
-        //"Dia221.PNG", "Dia222.PNG", "Dia223.PNG", "Dia224.PNG", "Dia225.PNG", "Dia226.PNG", "Dia227.PNG", "Dia228.PNG", "Dia229.PNG", "Dia230.PNG",
-        //"Dia231.PNG", "Dia232.PNG", "Dia233.PNG", "Dia234.PNG", "Dia235.PNG", "Dia236.PNG", "Dia237.PNG", "Dia238.PNG", "Dia239.PNG", "Dia240.PNG",
-        //"Dia241.PNG", "Dia242.PNG", "Dia243.PNG", "Dia244.PNG", "Dia245.PNG", "Dia246.PNG", "Dia247.PNG", "Dia248.PNG", "Dia249.PNG", "Dia250.PNG",
-        //"Dia251.PNG", "Dia252.PNG", "Dia253.PNG", "Dia254.PNG", "Dia255.PNG", "Dia256.PNG", "Dia257.PNG", "Dia258.PNG", "Dia259.PNG", "Dia260.PNG",
-        //"Dia261.PNG", "Dia262.PNG", "Dia263.PNG", "Dia264.PNG", "Dia265.PNG", "Dia266.PNG", "Dia267.PNG", "Dia268.PNG", "Dia269.PNG", "Dia270.PNG",
-        //"Dia271.PNG", "Dia272.PNG", "Dia273.PNG", "Dia274.PNG", "Dia275.PNG", "Dia276.PNG", "Dia277.PNG", "Dia278.PNG", "Dia279.PNG", "Dia280.PNG",
-        //"Dia281.PNG", "Dia282.PNG", "Dia283.PNG", "Dia284.PNG", "Dia285.PNG", "Dia286.PNG", "Dia287.PNG", "Dia288.PNG", "Dia289.PNG", "Dia290.PNG",
-        //"Dia291.PNG", "Dia292.PNG", "Dia293.PNG", "Dia294.PNG", "Dia295.PNG", "Dia296.PNG", "Dia297.PNG", "Dia298.PNG", "Dia299.PNG", "Dia300.PNG",
-        //"Dia301.PNG", "Dia302.PNG", "Dia303.PNG", "Dia304.PNG", "Dia305.PNG", "Dia306.PNG", "Dia307.PNG", "Dia308.PNG", "Dia309.PNG", "Dia310.PNG",
-        //"Dia311.PNG", "Dia312.PNG", "Dia313.PNG", "Dia314.PNG", "Dia315.PNG", "Dia316.PNG", "Dia317.PNG", "Dia318.PNG", "Dia319.PNG", "Dia320.PNG",
-        //"Dia321.PNG", "Dia322.PNG", "Dia323.PNG", "Dia324.PNG", "Dia325.PNG", "Dia326.PNG", "Dia327.PNG", "Dia328.PNG", "Dia329.PNG", "Dia330.PNG",
-        //"Dia331.PNG", "Dia332.PNG", "Dia333.PNG", "Dia334.PNG", "Dia335.PNG", "Dia336.PNG", "Dia337.PNG", "Dia338.PNG", "Dia339.PNG", "Dia340.PNG",
-        //"Dia341.PNG", "Dia342.PNG", "Dia343.PNG", "Dia344.PNG", "Dia345.PNG", "Dia346.PNG", "Dia347.PNG", "Dia348.PNG", "Dia349.PNG", "Dia350.PNG",
-        //"Dia351.PNG", "Dia352.PNG", "Dia353.PNG", "Dia354.PNG", "Dia355.PNG", "Dia356.PNG", "Dia357.PNG", "Dia358.PNG", "Dia359.PNG", "Dia360.PNG",
-        //"Dia361.PNG", "Dia362.PNG", "Dia363.PNG", "Dia364.PNG", "Dia365.PNG", "Dia366.PNG", "Dia367.PNG", "Dia368.PNG", "Dia369.PNG", "Dia370.PNG",
-        //"Dia371.PNG", "Dia372.PNG", "Dia373.PNG", "Dia374.PNG", "Dia375.PNG", "Dia376.PNG", "Dia377.PNG", "Dia378.PNG", "Dia379.PNG", "Dia380.PNG",
-        //"Dia381.PNG", "Dia382.PNG", "Dia383.PNG", "Dia384.PNG", "Dia385.PNG", "Dia386.PNG", "Dia387.PNG", "Dia388.PNG", "Dia389.PNG", "Dia390.PNG",
-        //"Dia391.PNG", "Dia392.PNG", "Dia393.PNG", "Dia394.PNG", "Dia395.PNG", "Dia396.PNG", "Dia397.PNG", "Dia398.PNG", "Dia399.PNG", "Dia400.PNG",
-        //"Dia401.PNG", "Dia402.PNG", "Dia403.PNG", "Dia404.PNG", "Dia405.PNG", "Dia406.PNG", "Dia407.PNG", "Dia408.PNG", "Dia409.PNG", "Dia410.PNG",
-        //"Dia411.PNG", "Dia412.PNG", "Dia413.PNG", "Dia414.PNG", "Dia415.PNG", "Dia416.PNG", "Dia417.PNG", "Dia418.PNG", "Dia419.PNG", "Dia420.PNG",
-        //"Dia421.PNG", "Dia422.PNG", "Dia423.PNG", "Dia424.PNG", "Dia425.PNG", "Dia426.PNG", "Dia427.PNG", "Dia428.PNG", "Dia429.PNG", "Dia430.PNG",
-        //"Dia431.PNG", "Dia432.PNG", "Dia433.PNG", "Dia434.PNG", "Dia435.PNG", "Dia436.PNG", "Dia437.PNG", "Dia438.PNG", "Dia439.PNG", "Dia440.PNG",
-        //"Dia441.PNG", "Dia442.PNG", "Dia443.PNG", "Dia444.PNG", "Dia445.PNG", "Dia446.PNG", "Dia447.PNG", "Dia448.PNG", "Dia449.PNG", "Dia450.PNG",
-        //"Dia451.PNG", "Dia452.PNG", "Dia453.PNG", "Dia454.PNG", "Dia455.PNG", "Dia456.PNG", "Dia457.PNG", "Dia458.PNG", "Dia459.PNG", "Dia460.PNG",
-        //"Dia461.PNG", "Dia462.PNG", "Dia463.PNG", "Dia464.PNG", "Dia465.PNG", "Dia466.PNG", "Dia467.PNG", "Dia468.PNG", "Dia469.PNG", "Dia470.PNG",
-        //"Dia471.PNG", "Dia472.PNG", "Dia473.PNG", "Dia474.PNG", "Dia475.PNG", "Dia476.PNG", "Dia477.PNG", "Dia478.PNG", "Dia479.PNG", "Dia480.PNG",
-        //"Dia481.PNG", "Dia482.PNG", "Dia483.PNG", "Dia484.PNG", "Dia485.PNG", "Dia486.PNG", "Dia487.PNG", "Dia488.PNG", "Dia489.PNG", "Dia490.PNG",
-        //"Dia491.PNG", "Dia492.PNG", "Dia493.PNG", "Dia494.PNG", "Dia495.PNG", "Dia496.PNG", "Dia497.PNG", "Dia498.PNG", "Dia499.PNG", "Dia500.PNG"
+  <script>
+    const staticSlides = [
+      "Dia1.PNG", "Dia2.PNG", "Dia3.PNG", "Dia4.PNG", "Dia5.PNG",
+      "Dia6.PNG", "Dia7.PNG", "Dia8.PNG", "Dia9.PNG", "Dia10.PNG",
+      "Dia11.PNG", "Dia12.PNG"
     ];
 
-    let isFirstRun = true; // Variabele om te controleren of het de eerste keer is
+    const dbName = "niemand-weet-dias";
+    const storeName = "uploadedSlides";
+    const hiddenKey = "niemand-weet-hidden-slides";
 
-    function nieuwMens() {
-        document.documentElement.requestFullscreen();
+    let uploadedSlides = [];
+    let countdownId = null;
+    let db = null;
 
-        if (isFirstRun) {
-            // Stel de eerste afbeelding in op Dia1.png
-            document.getElementById('pic').src = 'dias/Dia1.PNG';
-            isFirstRun = false; // Zet de variabele naar false na de eerste keer
+    const pic = document.getElementById("pic");
+    const count = document.getElementById("count");
+    const panel = document.getElementById("panel");
+    const gallery = document.getElementById("gallery");
+    const status = document.getElementById("status");
+    const fileInput = document.getElementById("fileInput");
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(dbName, 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore(storeName, { keyPath: "id" });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function getHiddenSlides() {
+      try {
+        return JSON.parse(localStorage.getItem(hiddenKey)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHiddenSlides(hidden) {
+      localStorage.setItem(hiddenKey, JSON.stringify(hidden));
+    }
+
+    function getVisibleStaticSlides() {
+      const hidden = getHiddenSlides();
+      return staticSlides
+        .filter(name => !hidden.includes("static:" + name))
+        .map(name => ({ id: "static:" + name, name, src: "dias/" + name }));
+    }
+
+    function getAllSlides() {
+      return getVisibleStaticSlides().concat(uploadedSlides);
+    }
+
+    async function loadUploadedSlides() {
+      if (!db) return;
+      uploadedSlides = await new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const request = tx.objectStore(storeName).getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function slideUrl(slide) {
+      if (slide.src) return slide.src;
+      if (!slide.url) slide.url = URL.createObjectURL(slide.blob);
+      return slide.url;
+    }
+
+    function renderGallery() {
+      gallery.replaceChildren();
+      const hidden = getHiddenSlides();
+      const items = staticSlides
+        .map(name => ({ id: "static:" + name, name, src: "dias/" + name, hidden: hidden.includes("static:" + name) }))
+        .concat(uploadedSlides.map(slide => ({ ...slide, hidden: false, src: slideUrl(slide) })));
+
+      if (!items.length) {
+        status.textContent = "Er zijn nog geen dia's.";
+      } else {
+        status.textContent = items.filter(item => !item.hidden).length + " dia's beschikbaar.";
+      }
+
+      items.forEach(slide => {
+        const card = document.createElement("article");
+        card.className = "slideCard";
+        if (slide.hidden) card.style.opacity = "0.55";
+
+        const image = document.createElement("img");
+        image.src = slideUrl(slide);
+        image.alt = slide.name;
+
+        const name = document.createElement("span");
+        name.className = "slideName";
+        name.textContent = slide.name;
+
+        const remove = document.createElement("button");
+        remove.className = "deleteButton";
+        remove.type = "button";
+        remove.textContent = slide.hidden ? "+" : "\u00D7";
+        remove.title = slide.hidden ? "Dia herstellen" : "Verwijder dia";
+        remove.setAttribute("aria-label", (slide.hidden ? "Herstel " : "Verwijder ") + slide.name);
+        remove.addEventListener("click", () => deleteSlide(slide));
+
+        card.append(image, name, remove);
+        gallery.appendChild(card);
+      });
+    }
+
+    async function deleteSlide(slide) {
+      if (slide.id.startsWith("static:")) {
+        const hidden = getHiddenSlides();
+        if (hidden.includes(slide.id)) {
+          saveHiddenSlides(hidden.filter(id => id !== slide.id));
         } else {
-            // Kies een willekeurige afbeelding uit de lijst (behalve Dia1.png)
-            const randomIndex = Math.floor(Math.random() * (afbeeldingen.length - 1)) + 1;
-            const randomImage = afbeeldingen[randomIndex];
-            document.getElementById('pic').src = 'dias/' + randomImage;
+          hidden.push(slide.id);
+          saveHiddenSlides(hidden);
         }
+      } else {
+        if (slide.url) URL.revokeObjectURL(slide.url);
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).delete(slide.id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+        await loadUploadedSlides();
+      }
+
+      renderGallery();
+      if (!panel.classList.contains("open")) status.textContent = "";
+    }
+
+    async function addSlides(files) {
+      const images = Array.from(files).filter(file => file.type.startsWith("image/"));
+      if (!images.length) {
+        status.textContent = "Kies alleen afbeeldingsbestanden.";
+        return;
+      }
+
+      for (const file of images) {
+        const slide = {
+          id: "uploaded:" + (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
+          name: file.name,
+          blob: file
+        };
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(storeName, "readwrite");
+          tx.objectStore(storeName).put(slide);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      }
+
+      await loadUploadedSlides();
+      fileInput.value = "";
+      renderGallery();
+    }
+
+    function stopCountdown() {
+      if (countdownId !== null) {
+        clearInterval(countdownId);
+        countdownId = null;
+      }
+    }
+
+    function showNextSlide() {
+      stopCountdown();
+      const slides = getAllSlides();
+      if (!slides.length) {
+        pic.removeAttribute("src");
+        pic.alt = "Geen dia's beschikbaar";
+        count.textContent = "";
+        return;
+      }
+
+      let next = slides[Math.floor(Math.random() * slides.length)];
+      if (slides.length > 1) {
+        while (next.src === pic.src || next.id === pic.dataset.id) {
+          next = slides[Math.floor(Math.random() * slides.length)];
+        }
+      }
+
+      pic.src = slideUrl(next);
+      pic.dataset.id = next.id;
+      pic.alt = next.name;
     }
 
     function startCount(seconds) {
-        let counter = seconds;
-        const span = document.getElementById("count");
-        span.innerHTML = counter;
-        document.getElementById("pic").style.opacity = 0.5;
+      if (panel.classList.contains("open") || countdownId !== null) return;
+      let counter = seconds;
+      count.textContent = counter;
+      pic.style.opacity = "0.5";
 
-        const intervalId = setInterval(function () {
-            counter--;
-            if (counter >= 0) {
-                span.innerHTML = counter;
-            }
-            if (counter === 0) {
-                nieuwMens();
-                span.innerHTML = '';
-                document.getElementById("pic").style.opacity = 1;
-                clearInterval(intervalId); // Stop de interval correct
-            }
-        }, 1000);
+      countdownId = setInterval(() => {
+        counter--;
+        if (counter >= 0) count.textContent = counter;
+        if (counter === 0) {
+          showNextSlide();
+          count.textContent = "";
+          pic.style.opacity = "1";
+          stopCountdown();
+        }
+      }, 1000);
     }
-</script>
+
+    document.getElementById("game").addEventListener("click", () => startCount(3));
+    document.getElementById("manageButton").addEventListener("click", () => {
+      stopCountdown();
+      count.textContent = "";
+      pic.style.opacity = "1";
+      panel.classList.add("open");
+      renderGallery();
+    });
+    document.getElementById("closeButton").addEventListener("click", () => panel.classList.remove("open"));
+    fileInput.addEventListener("change", event => addSlides(event.target.files));
+
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") panel.classList.remove("open");
+      if (event.key === " " || event.key === "Enter") {
+        if (!panel.classList.contains("open")) startCount(3);
+      }
+    });
+
+    async function initialize() {
+      try {
+        db = await openDatabase();
+        await loadUploadedSlides();
+      } catch (error) {
+        status.textContent = "Dia's opslaan lukt niet in deze browser.";
+      }
+
+      const visible = getVisibleStaticSlides();
+      if (visible.length) {
+        pic.src = visible.find(slide => slide.id === "static:Dia1.PNG")?.src || visible[0].src;
+        pic.dataset.id = pic.src.includes("Dia1.PNG") ? "static:Dia1.PNG" : visible[0].id;
+      }
+    }
+
+    initialize();
+  </script>
 </body>
 </html>
